@@ -149,6 +149,7 @@ const instructionsBtn = document.getElementById("instructions-btn");
 const closeInstructionsBtn = document.getElementById("close-instructions-btn");
 const levelButtons = document.querySelectorAll(".level-btn");
 
+let unlockedLevel = Math.max(1, Math.min(3, Number(localStorage.getItem("keycardHuntUnlockedLevel")) || 1));
 let selectedLevel = 1;
 let gameState = "MENU"; // "MENU" | "PLAYING" | "GAME_OVER" | "VICTORY"
 let animationFrameId = null;
@@ -204,15 +205,31 @@ function initPlayer() {
   notification = { text: "", timer: 0, color: "#10b981" };
 }
 
+function updateLevelButtonsUI() {
+  levelButtons.forEach((btn) => {
+    const lvl = Number(btn.dataset.level);
+    const isLocked = lvl > unlockedLevel;
+    btn.classList.toggle("locked", isLocked);
+    btn.disabled = isLocked;
+  });
+}
+
+updateLevelButtonsUI();
+
 levelButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
+    const lvl = Number(btn.dataset.level);
+    if (lvl > unlockedLevel) return;
     levelButtons.forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
-    selectedLevel = Number(btn.dataset.level);
+    selectedLevel = lvl;
   });
 });
 
 startBtn.addEventListener("click", () => {
+  if (selectedLevel > unlockedLevel) {
+    selectedLevel = 1;
+  }
   gameState = "PLAYING";
   mainMenu.classList.add("hidden");
   initPlayer();
@@ -773,6 +790,11 @@ function gameLoop(timestamp) {
   if (collectedKeycards === totalKeycards && Math.hypot(player.x - ex, player.y - ey) < player.radius + 14) {
     if (securityPenalties === 0) {
       score += 500; // Stealth bonus
+    }
+    if (selectedLevel >= unlockedLevel && unlockedLevel < 3) {
+      unlockedLevel = selectedLevel + 1;
+      localStorage.setItem("keycardHuntUnlockedLevel", String(unlockedLevel));
+      updateLevelButtonsUI();
     }
     gameState = "VICTORY";
     renderVictory();
