@@ -21,6 +21,7 @@ const LEVELS = {
   1: {
     name: "Security Wing",
     spawn: { x: 2, y: 7 },
+    exit: { x: 18, y: 7 },
     map: [
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
       [1,2,2,2,2,1,0,0,0,0,0,0,0,1,3,3,3,3,3,1],
@@ -62,6 +63,7 @@ const LEVELS = {
   2: {
     name: "Server Vault",
     spawn: { x: 2, y: 7 },
+    exit: { x: 18, y: 7 },
     map: [
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
       [1,3,3,3,1,0,0,0,0,0,0,0,0,0,0,1,2,2,2,1],
@@ -101,6 +103,7 @@ const LEVELS = {
   3: {
     name: "Executive Floor",
     spawn: { x: 2, y: 6 },
+    exit: { x: 18, y: 6 },
     map: [
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
       [1,2,2,2,2,2,1,0,0,0,0,0,0,1,3,3,3,3,3,1],
@@ -147,7 +150,7 @@ const closeInstructionsBtn = document.getElementById("close-instructions-btn");
 const levelButtons = document.querySelectorAll(".level-btn");
 
 let selectedLevel = 1;
-let gameState = "MENU"; // "MENU" | "PLAYING" | "GAME_OVER"
+let gameState = "MENU"; // "MENU" | "PLAYING" | "GAME_OVER" | "VICTORY"
 let animationFrameId = null;
 let lastTime = 0;
 let inRestrictedZone = false;
@@ -319,12 +322,19 @@ closeInstructionsBtn.addEventListener("click", () => {
 
 window.addEventListener("keydown", (e) => {
   keys[e.key.toLowerCase()] = true;
-  if (e.key === "Escape" && (gameState === "PLAYING" || gameState === "GAME_OVER")) {
+  if (e.key === "Escape" && (gameState === "PLAYING" || gameState === "GAME_OVER" || gameState === "VICTORY")) {
     gameState = "MENU";
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
     mainMenu.classList.remove("hidden");
   }
-  if (e.key.toLowerCase() === "r" && gameState === "GAME_OVER") {
+  if (e.key.toLowerCase() === "r" && (gameState === "GAME_OVER" || gameState === "VICTORY")) {
+    gameState = "PLAYING";
+    initPlayer();
+    lastTime = performance.now();
+    animationFrameId = requestAnimationFrame(gameLoop);
+  }
+  if (e.key.toLowerCase() === "n" && gameState === "VICTORY" && selectedLevel < 3) {
+    selectedLevel++;
     gameState = "PLAYING";
     initPlayer();
     lastTime = performance.now();
@@ -437,6 +447,7 @@ function renderFacility() {
   }
 
   level.decorations.forEach(drawDecoration);
+  drawExit(level.exit);
   drawKeycards(level.keycards);
   drawGuards();
   drawPlayer();
@@ -531,7 +542,7 @@ function renderGuidedTip() {
   } else if (collectedKeycards === 2) {
     tip = "TIP: Red-striped areas are restricted zones—entering triggers an alarm!";
   } else if (collectedKeycards === totalKeycards) {
-    tip = "TIP: All 3 keycards secured! Great stealth work.";
+    tip = "TIP: All 3 keycards secured! Head to the glowing green EXIT door.";
   }
 
   ctx.save();
@@ -756,7 +767,66 @@ function gameLoop(timestamp) {
     return;
   }
 
+  const exit = LEVELS[selectedLevel].exit;
+  const ex = exit.x * TILE_SIZE + TILE_SIZE / 2;
+  const ey = exit.y * TILE_SIZE + TILE_SIZE / 2;
+  if (collectedKeycards === totalKeycards && Math.hypot(player.x - ex, player.y - ey) < player.radius + 14) {
+    if (securityPenalties === 0) {
+      score += 500; // Stealth bonus
+    }
+    gameState = "VICTORY";
+    renderVictory();
+    return;
+  }
+
   animationFrameId = requestAnimationFrame(gameLoop);
+}
+
+function drawExit(exit) {
+  const x = exit.x * TILE_SIZE;
+  const y = exit.y * TILE_SIZE;
+  const unlocked = collectedKeycards === totalKeycards;
+
+  ctx.save();
+  ctx.fillStyle = unlocked ? "rgba(16, 185, 129, 0.22)" : "rgba(239, 68, 68, 0.14)";
+  ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  ctx.strokeStyle = unlocked ? "#10b981" : "#ef4444";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+  ctx.fillStyle = unlocked ? "#34d399" : "#f87171";
+  ctx.font = "bold 10px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("EXIT", x + TILE_SIZE / 2, y + TILE_SIZE / 2 + 4);
+  ctx.restore();
+}
+
+function renderVictory() {
+  ctx.fillStyle = "rgba(9, 11, 16, 0.88)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = "#10b981";
+  ctx.font = "bold 34px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(`SECTOR 0${selectedLevel} COMPLETE!`, canvas.width / 2, canvas.height / 2 - 48);
+
+  const mins = String(Math.floor(elapsedTime / 60)).padStart(2, "0");
+  const secs = String(Math.floor(elapsedTime % 60)).padStart(2, "0");
+
+  ctx.fillStyle = "#e5e7eb";
+  ctx.font = "16px system-ui, sans-serif";
+  ctx.fillText(`Final Score: ${score}   |   Time: ${mins}:${secs}   |   Penalties: ${securityPenalties}`, canvas.width / 2, canvas.height / 2 - 4);
+
+  if (securityPenalties === 0) {
+    ctx.fillStyle = "#fbbf24";
+    ctx.font = "bold 14px system-ui, sans-serif";
+    ctx.fillText("STEALTH BONUS: +500 (Zero Security Violations!)", canvas.width / 2, canvas.height / 2 + 26);
+  }
+
+  ctx.fillStyle = "#34d399";
+  ctx.font = "bold 14px system-ui, sans-serif";
+  const nextPrompt = selectedLevel < 3 ? "Press N for Next Sector  |  " : "";
+  ctx.fillText(`${nextPrompt}Press R to Replay  |  Press ESC for Main Menu`, canvas.width / 2, canvas.height / 2 + 68);
 }
 
 function renderGameOver() {
