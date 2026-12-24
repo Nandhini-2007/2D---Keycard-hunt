@@ -139,6 +139,7 @@ let lastTime = 0;
 let inRestrictedZone = false;
 let collectedKeycards = 0;
 let totalKeycards = 0;
+let notification = { text: "", timer: 0, color: "#10b981" };
 
 const keys = {};
 
@@ -164,6 +165,7 @@ function initPlayer() {
   level.keycards.forEach((k) => (k.collected = false));
   collectedKeycards = 0;
   totalKeycards = level.keycards.length;
+  notification = { text: "", timer: 0, color: "#10b981" };
 }
 
 levelButtons.forEach((btn) => {
@@ -326,6 +328,22 @@ function renderFacility() {
     ctx.fillStyle = "#ef4444";
     ctx.fillText("RESTRICTED", 340, 29);
   }
+
+  // Collection notification toast
+  if (notification.timer > 0) {
+    const alpha = Math.min(1, notification.timer / 0.5);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "rgba(9, 11, 16, 0.9)";
+    ctx.fillRect(canvas.width / 2 - 150, 52, 300, 32);
+    ctx.strokeStyle = notification.color;
+    ctx.strokeRect(canvas.width / 2 - 150, 52, 300, 32);
+    ctx.fillStyle = notification.color;
+    ctx.font = "bold 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(notification.text, canvas.width / 2, 73);
+    ctx.restore();
+  }
 }
 
 function drawKeycards(keycards) {
@@ -443,8 +461,20 @@ function updatePlayer(dt) {
     if (Math.hypot(player.x - kx, player.y - ky) < player.radius + 10) {
       card.collected = true;
       collectedKeycards++;
+      notification = {
+        text:
+          collectedKeycards === totalKeycards
+            ? "ALL KEYCARDS SECURED!"
+            : `KEYCARD ACQUIRED (${collectedKeycards}/${totalKeycards})`,
+        timer: 2.2,
+        color: card.color
+      };
     }
   });
+
+  if (notification.timer > 0) {
+    notification.timer = Math.max(0, notification.timer - dt);
+  }
 
   player.animTime += dt;
 }
