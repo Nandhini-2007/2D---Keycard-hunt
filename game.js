@@ -980,18 +980,27 @@ function gameLoop(timestamp) {
   const exit = LEVELS[selectedLevel].exit;
   const ex = exit.x * TILE_SIZE + TILE_SIZE / 2;
   const ey = exit.y * TILE_SIZE + TILE_SIZE / 2;
-  if (collectedKeycards === totalKeycards && Math.hypot(player.x - ex, player.y - ey) < player.radius + 14) {
-    if (securityPenalties === 0) {
-      score += 500; // Stealth bonus
+  if (Math.hypot(player.x - ex, player.y - ey) < player.radius + 14) {
+    if (collectedKeycards === totalKeycards) {
+      if (securityPenalties === 0) {
+        score += 500; // Stealth bonus
+      }
+      if (selectedLevel >= unlockedLevel && unlockedLevel < 3) {
+        unlockedLevel = selectedLevel + 1;
+        localStorage.setItem("keycardHuntUnlockedLevel", String(unlockedLevel));
+        updateLevelButtonsUI();
+      }
+      gameState = "VICTORY";
+      renderVictory();
+      return;
+    } else if (resourceWarnCooldown === 0) {
+      resourceWarnCooldown = 2.0;
+      notification = {
+        text: `EXIT LOCKED: COLLECT ALL KEYCARDS (${collectedKeycards}/${totalKeycards})`,
+        timer: 2.0,
+        color: "#ef4444"
+      };
     }
-    if (selectedLevel >= unlockedLevel && unlockedLevel < 3) {
-      unlockedLevel = selectedLevel + 1;
-      localStorage.setItem("keycardHuntUnlockedLevel", String(unlockedLevel));
-      updateLevelButtonsUI();
-    }
-    gameState = "VICTORY";
-    renderVictory();
-    return;
   }
 
   animationFrameId = requestAnimationFrame(gameLoop);
