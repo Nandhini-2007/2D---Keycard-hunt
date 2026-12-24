@@ -380,6 +380,7 @@ function updateGuards(dt) {
       score = Math.max(0, score - 100);
       guardDetectCooldown = 2.0;
       alarmFlash = 1;
+      playSound("alarm");
       notification = {
         text: `DETECTED BY GUARD! PENALTY #${securityPenalties}`,
         timer: 2.2,
@@ -432,6 +433,40 @@ function drawGuards() {
     ctx.fillStyle = guard.alerted ? "#ef4444" : "#fbbf24";
     ctx.fillRect(4, -5, 6, 10);
 
+    ctx.restore();
+
+    // Guard alert "!" indicator
+    if (guard.alerted) {
+      ctx.save();
+      ctx.fillStyle = "#ef4444";
+      ctx.font = "bold 16px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("!", guard.x, guard.y - 18);
+      ctx.restore();
+    }
+  });
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+    }
+  }
+}
+
+function drawParticles() {
+  particles.forEach((p) => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   });
 });
@@ -1059,6 +1094,8 @@ function gameLoop(timestamp) {
   lastTime = timestamp;
 
   timeRemaining = Math.max(0, timeRemaining - dt);
+  if (screenFade > 0) screenFade = Math.max(0, screenFade - dt * 2.5);
+  updateParticles(dt);
   updatePlayer(dt);
   updateGuards(dt);
   renderFacility();
@@ -1210,6 +1247,7 @@ function updateGuards(dt) {
       score = Math.max(0, score - 100);
       guardDetectCooldown = 2.0;
       alarmFlash = 1;
+      playSound("alarm");
       notification = {
         text: `DETECTED BY GUARD! PENALTY #${securityPenalties}`,
         timer: 2.2,
@@ -1262,6 +1300,40 @@ function drawGuards() {
     ctx.fillStyle = guard.alerted ? "#ef4444" : "#fbbf24";
     ctx.fillRect(4, -5, 6, 10);
 
+    ctx.restore();
+
+    // Guard alert "!" indicator
+    if (guard.alerted) {
+      ctx.save();
+      ctx.fillStyle = "#ef4444";
+      ctx.font = "bold 16px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("!", guard.x, guard.y - 18);
+      ctx.restore();
+    }
+  });
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+    }
+  }
+}
+
+function drawParticles() {
+  particles.forEach((p) => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   });
 }
