@@ -160,6 +160,10 @@ const instructionsModal = document.getElementById("instructions-modal");
 const startBtn = document.getElementById("start-btn");
 const instructionsBtn = document.getElementById("instructions-btn");
 const closeInstructionsBtn = document.getElementById("close-instructions-btn");
+const pauseModal = document.getElementById("pause-modal");
+const resumeBtn = document.getElementById("resume-btn");
+const restartBtn = document.getElementById("restart-btn");
+const menuBtn = document.getElementById("menu-btn");
 const levelButtons = document.querySelectorAll(".level-btn");
 
 let unlockedLevel = Math.max(1, Math.min(3, Number(localStorage.getItem("keycardHuntUnlockedLevel")) || 1));
@@ -479,12 +483,46 @@ closeInstructionsBtn.addEventListener("click", () => {
   instructionsModal.classList.add("hidden");
 });
 
+function togglePause() {
+  if (gameState === "PLAYING") {
+    gameState = "PAUSED";
+    pauseModal.classList.remove("hidden");
+  } else if (gameState === "PAUSED") {
+    gameState = "PLAYING";
+    pauseModal.classList.add("hidden");
+    lastTime = performance.now();
+    animationFrameId = requestAnimationFrame(gameLoop);
+  }
+}
+
+resumeBtn.addEventListener("click", togglePause);
+
+restartBtn.addEventListener("click", () => {
+  pauseModal.classList.add("hidden");
+  gameState = "PLAYING";
+  initPlayer();
+  lastTime = performance.now();
+  if (animationFrameId) cancelAnimationFrame(animationFrameId);
+  animationFrameId = requestAnimationFrame(gameLoop);
+});
+
+menuBtn.addEventListener("click", () => {
+  pauseModal.classList.add("hidden");
+  gameState = "MENU";
+  if (animationFrameId) cancelAnimationFrame(animationFrameId);
+  mainMenu.classList.remove("hidden");
+});
+
 window.addEventListener("keydown", (e) => {
   keys[e.key.toLowerCase()] = true;
-  if (e.key === "Escape" && (gameState === "PLAYING" || gameState === "GAME_OVER" || gameState === "VICTORY")) {
+  if (e.key === "Escape" && (gameState === "PLAYING" || gameState === "GAME_OVER" || gameState === "VICTORY" || gameState === "PAUSED")) {
     gameState = "MENU";
+    pauseModal.classList.add("hidden");
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
     mainMenu.classList.remove("hidden");
+  }
+  if (e.key.toLowerCase() === "p" && (gameState === "PLAYING" || gameState === "PAUSED")) {
+    togglePause();
   }
   if (e.key.toLowerCase() === "r" && (gameState === "GAME_OVER" || gameState === "VICTORY")) {
     gameState = "PLAYING";
