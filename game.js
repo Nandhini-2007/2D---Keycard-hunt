@@ -169,6 +169,7 @@ let inRestrictedZone = false;
 let securityPenalties = 0;
 let alarmFlash = 0;
 let guardDetectCooldown = 0;
+let securityDisabledTimer = 0;
 let activeGuards = [];
 let collectedKeycards = 0;
 let totalKeycards = 0;
@@ -200,6 +201,15 @@ function initPlayer() {
   securityPenalties = 0;
   alarmFlash = 0;
   guardDetectCooldown = 0;
+  securityDisabledTimer = 0;
+  if (level.switches) {
+    level.switches.forEach((sw) => {
+      sw.activated = false;
+      if (sw.type === "door" && sw.target) {
+        level.map[sw.target.y][sw.target.x] = 1; // Sealed until switch activated
+      }
+    });
+  }
   activeGuards = level.guards.map((g) => ({
     ...g,
     x: g.path[0].x * TILE_SIZE + TILE_SIZE / 2,
@@ -271,15 +281,19 @@ function updateGuards(dt) {
       guard.y += (dy / dist) * guard.speed * dt;
     }
 
-    const playerDx = player.x - guard.x;
-    const playerDy = player.y - guard.y;
-    const playerDist = Math.hypot(playerDx, playerDy);
-    const angleToPlayer = Math.atan2(playerDy, playerDx);
-    let angleDiff = angleToPlayer - guard.angle;
-    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
-    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+    if (securityDisabledTimer > 0) {
+      guard.alerted = false;
+    } else {
+      const playerDx = player.x - guard.x;
+      const playerDy = player.y - guard.y;
+      const playerDist = Math.hypot(playerDx, playerDy);
+      const angleToPlayer = Math.atan2(playerDy, playerDx);
+      let angleDiff = angleToPlayer - guard.angle;
+      while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+      while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
 
-    guard.alerted = playerDist < guard.detectionRadius && Math.abs(angleDiff) <= GUARD_FOV / 2;
+      guard.alerted = playerDist < guard.detectionRadius && Math.abs(angleDiff) <= GUARD_FOV / 2;
+    }
 
     if (guard.alerted && guardDetectCooldown === 0) {
       securityPenalties++;
@@ -299,26 +313,28 @@ function drawGuards() {
   activeGuards.forEach((guard) => {
     ctx.save();
 
-    // Directional vision cone
-    ctx.fillStyle = guard.alerted
-      ? "rgba(239, 68, 68, 0.28)"
-      : "rgba(245, 158, 11, 0.14)";
-    ctx.strokeStyle = guard.alerted
-      ? "rgba(239, 68, 68, 0.65)"
-      : "rgba(245, 158, 11, 0.35)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(guard.x, guard.y);
-    ctx.arc(
-      guard.x,
-      guard.y,
-      guard.detectionRadius,
-      guard.angle - GUARD_FOV / 2,
-      guard.angle + GUARD_FOV / 2
-    );
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    // Directional vision cone (hidden/dimmed when sensors disabled)
+    if (securityDisabledTimer <= 0) {
+      ctx.fillStyle = guard.alerted
+        ? "rgba(239, 68, 68, 0.28)"
+        : "rgba(245, 158, 11, 0.14)";
+      ctx.strokeStyle = guard.alerted
+        ? "rgba(239, 68, 68, 0.65)"
+        : "rgba(245, 158, 11, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(guard.x, guard.y);
+      ctx.arc(
+        guard.x,
+        guard.y,
+        guard.detectionRadius,
+        guard.angle - GUARD_FOV / 2,
+        guard.angle + GUARD_FOV / 2
+      );
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
 
     // Guard body
     ctx.translate(guard.x, guard.y);
@@ -475,6 +491,7 @@ function renderFacility() {
   }
 
   level.decorations.forEach(drawDecoration);
+  drawSwitches(level.switches || []);
   drawExit(level.exit);
   drawKeycards(level.keycards);
   drawGuards();
@@ -494,6 +511,37 @@ function renderFacility() {
   }
 
   // Collection notification toast
+  // Switch interaction
+  if (level.switches) {
+    level.switches.forEach((sw) => {
+      if (sw.activated) return;
+      const sx = sw.x * TILE_SIZE + TILE_SIZE / 2;
+      const sy = sw.y * TILE_SIZE + TILE_SIZE / 2;
+      if (Math.hypot(player.x - sx, player.y - sy) < player.radius + 12) {
+        sw.activated = true;
+        if (sw.type === "door" && sw.target) {
+          level.map[sw.target.y][sw.target.x] = 4; // Unlock security door
+          notification = {
+            text: "ACCESS PANEL ACTIVATED: SECURITY DOOR UNLOCKED",
+            timer: 2.4,
+            color: "#38bdf8"
+          };
+        } else if (sw.type === "power") {
+          securityDisabledTimer = 6.0;
+          notification = {
+            text: "POWER OVERRIDE: GUARD SENSORS DISABLED (6s)",
+            timer: 2.4,
+            color: "#a855f7"
+          };
+        }
+      }
+    });
+  }
+
+  if (securityDisabledTimer > 0) {
+    securityDisabledTimer = Math.max(0, securityDisabledTimer - dt);
+  }
+
   if (notification.timer > 0) {
     const alpha = Math.min(1, notification.timer / 0.5);
     ctx.save();
@@ -587,6 +635,25 @@ function renderGuidedTip() {
   ctx.textAlign = "center";
   ctx.fillText(tip, canvas.width / 2, canvas.height - 11);
   ctx.restore();
+}
+
+function drawSwitches(switches) {
+  switches.forEach((sw) => {
+    const x = sw.x * TILE_SIZE;
+    const y = sw.y * TILE_SIZE;
+    ctx.save();
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(x + 10, y + 10, TILE_SIZE - 20, TILE_SIZE - 20);
+    ctx.strokeStyle = sw.activated ? "#10b981" : sw.type === "power" ? "#a855f7" : "#38bdf8";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 10, y + 10, TILE_SIZE - 20, TILE_SIZE - 20);
+
+    ctx.fillStyle = sw.activated ? "#10b981" : sw.type === "power" ? "#c084fc" : "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
 }
 
 function drawKeycards(keycards) {
@@ -732,6 +799,37 @@ function updatePlayer(dt) {
       };
     }
   });
+
+  // Switch interaction
+  if (level.switches) {
+    level.switches.forEach((sw) => {
+      if (sw.activated) return;
+      const sx = sw.x * TILE_SIZE + TILE_SIZE / 2;
+      const sy = sw.y * TILE_SIZE + TILE_SIZE / 2;
+      if (Math.hypot(player.x - sx, player.y - sy) < player.radius + 12) {
+        sw.activated = true;
+        if (sw.type === "door" && sw.target) {
+          level.map[sw.target.y][sw.target.x] = 4; // Unlock security door
+          notification = {
+            text: "ACCESS PANEL ACTIVATED: SECURITY DOOR UNLOCKED",
+            timer: 2.4,
+            color: "#38bdf8"
+          };
+        } else if (sw.type === "power") {
+          securityDisabledTimer = 6.0;
+          notification = {
+            text: "POWER OVERRIDE: GUARD SENSORS DISABLED (6s)",
+            timer: 2.4,
+            color: "#a855f7"
+          };
+        }
+      }
+    });
+  }
+
+  if (securityDisabledTimer > 0) {
+    securityDisabledTimer = Math.max(0, securityDisabledTimer - dt);
+  }
 
   if (notification.timer > 0) {
     notification.timer = Math.max(0, notification.timer - dt);
@@ -902,15 +1000,19 @@ function updateGuards(dt) {
       guard.y += (dy / dist) * guard.speed * dt;
     }
 
-    const playerDx = player.x - guard.x;
-    const playerDy = player.y - guard.y;
-    const playerDist = Math.hypot(playerDx, playerDy);
-    const angleToPlayer = Math.atan2(playerDy, playerDx);
-    let angleDiff = angleToPlayer - guard.angle;
-    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
-    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+    if (securityDisabledTimer > 0) {
+      guard.alerted = false;
+    } else {
+      const playerDx = player.x - guard.x;
+      const playerDy = player.y - guard.y;
+      const playerDist = Math.hypot(playerDx, playerDy);
+      const angleToPlayer = Math.atan2(playerDy, playerDx);
+      let angleDiff = angleToPlayer - guard.angle;
+      while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+      while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
 
-    guard.alerted = playerDist < guard.detectionRadius && Math.abs(angleDiff) <= GUARD_FOV / 2;
+      guard.alerted = playerDist < guard.detectionRadius && Math.abs(angleDiff) <= GUARD_FOV / 2;
+    }
 
     if (guard.alerted && guardDetectCooldown === 0) {
       securityPenalties++;
@@ -930,26 +1032,28 @@ function drawGuards() {
   activeGuards.forEach((guard) => {
     ctx.save();
 
-    // Directional vision cone
-    ctx.fillStyle = guard.alerted
-      ? "rgba(239, 68, 68, 0.28)"
-      : "rgba(245, 158, 11, 0.14)";
-    ctx.strokeStyle = guard.alerted
-      ? "rgba(239, 68, 68, 0.65)"
-      : "rgba(245, 158, 11, 0.35)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(guard.x, guard.y);
-    ctx.arc(
-      guard.x,
-      guard.y,
-      guard.detectionRadius,
-      guard.angle - GUARD_FOV / 2,
-      guard.angle + GUARD_FOV / 2
-    );
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    // Directional vision cone (hidden/dimmed when sensors disabled)
+    if (securityDisabledTimer <= 0) {
+      ctx.fillStyle = guard.alerted
+        ? "rgba(239, 68, 68, 0.28)"
+        : "rgba(245, 158, 11, 0.14)";
+      ctx.strokeStyle = guard.alerted
+        ? "rgba(239, 68, 68, 0.65)"
+        : "rgba(245, 158, 11, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(guard.x, guard.y);
+      ctx.arc(
+        guard.x,
+        guard.y,
+        guard.detectionRadius,
+        guard.angle - GUARD_FOV / 2,
+        guard.angle + GUARD_FOV / 2
+      );
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
 
     // Guard body
     ctx.translate(guard.x, guard.y);
