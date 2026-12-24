@@ -137,6 +137,8 @@ let gameState = "MENU"; // "MENU" | "PLAYING"
 let animationFrameId = null;
 let lastTime = 0;
 let inRestrictedZone = false;
+let securityPenalties = 0;
+let alarmFlash = 0;
 let collectedKeycards = 0;
 let totalKeycards = 0;
 let notification = { text: "", timer: 0, color: "#10b981" };
@@ -162,6 +164,8 @@ function initPlayer() {
   player.isMoving = false;
   player.animTime = 0;
   inRestrictedZone = false;
+  securityPenalties = 0;
+  alarmFlash = 0;
   level.keycards.forEach((k) => (k.collected = false));
   collectedKeycards = 0;
   totalKeycards = level.keycards.length;
@@ -312,9 +316,9 @@ function renderFacility() {
 
   // Subtle HUD header
   ctx.fillStyle = "rgba(9, 11, 16, 0.82)";
-  ctx.fillRect(10, 10, 420, 30);
+  ctx.fillRect(10, 10, 530, 30);
   ctx.strokeStyle = inRestrictedZone ? "#ef4444" : "rgba(16, 185, 129, 0.4)";
-  ctx.strokeRect(10, 10, 420, 30);
+  ctx.strokeRect(10, 10, 530, 30);
 
   ctx.fillStyle = "#10b981";
   ctx.font = "bold 13px system-ui, sans-serif";
@@ -324,9 +328,21 @@ function renderFacility() {
   ctx.fillStyle = "#fbbf24";
   ctx.fillText(`KEYCARDS: ${collectedKeycards}/${totalKeycards}`, 230, 29);
 
+  ctx.fillStyle = securityPenalties > 0 ? "#ef4444" : "#9ca3af";
+  ctx.fillText(`PENALTIES: ${securityPenalties}`, 350, 29);
+
   if (inRestrictedZone) {
     ctx.fillStyle = "#ef4444";
-    ctx.fillText("RESTRICTED", 340, 29);
+    ctx.fillText("ALARM!", 470, 29);
+  }
+
+  // Flashing red alarm vignette when in restricted zone
+  if (alarmFlash > 0) {
+    ctx.save();
+    ctx.strokeStyle = `rgba(239, 68, 68, ${alarmFlash * 0.65})`;
+    ctx.lineWidth = 14;
+    ctx.strokeRect(0, 0, canvas.width, canvas.height);
+    ctx.restore();
   }
 
   // Collection notification toast
@@ -446,7 +462,23 @@ function updatePlayer(dt) {
   const row = Math.floor(player.y / TILE_SIZE);
   const currentTile = level.map[row] && level.map[row][col];
 
+  const wasInRestricted = inRestrictedZone;
   inRestrictedZone = currentTile === 3;
+
+  if (inRestrictedZone && !wasInRestricted) {
+    securityPenalties++;
+    notification = {
+      text: `RESTRICTED ZONE! SECURITY PENALTY #${securityPenalties}`,
+      timer: 2.2,
+      color: "#ef4444"
+    };
+  }
+
+  if (inRestrictedZone) {
+    alarmFlash = 0.5 + Math.sin(performance.now() * 0.015) * 0.5;
+  } else {
+    alarmFlash = Math.max(0, alarmFlash - dt * 2);
+  }
 
   // Auto-open door when player steps through
   if (currentTile === 4) {
