@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Keycard Hunt</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Main Menu Overlay -->
+    <div id="main-menu" class="overlay">
+      <div class="stealth-grid"></div>
+      <div class="radar-sweep"></div>
+
+      <div class="menu-content">
+        <div class="badge">CLASSIFIED // STEALTH OPERATION</div>
+        <h1 class="game-title">KEYCARD <span>HUNT</span></h1>
+        <p class="subtitle">Infiltrate. Avoid detection. Secure the keycards.</p>
+
+        <div class="level-select">
+          <span class="section-label">SELECT SECTOR</span>
+          <div class="level-options" id="level-options">
+            <button class="level-btn active" data-level="1">
+              <span class="lvl-num">01</span>
+              <span class="lvl-name">Security Wing</span>
+            </button>
+            <button class="level-btn" data-level="2">
+              <span class="lvl-num">02</span>
+              <span class="lvl-name">Server Vault</span>
+            </button>
+            <button class="level-btn" data-level="3">
+              <span class="lvl-num">03</span>
+              <span class="lvl-name">Executive Floor</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="menu-actions">
+          <button id="start-btn" class="btn btn-primary">START GAME</button>
+          <button id="instructions-btn" class="btn btn-secondary">INSTRUCTIONS</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Instructions Modal -->
+    <div id="instructions-modal" class="overlay hidden">
+      <div class="modal-card">
+        <h2>MISSION BRIEFING</h2>
+        <ul class="instructions-list">
+          <li><strong>Move:</strong> Use <code>W A S D</code> or <code>Arrow Keys</code> to navigate.</li>
+          <li><strong>Objective:</strong> Collect all security keycards in the sector.</li>
+          <li><strong>Stealth:</strong> Stay out of guard vision cones and security cameras.</li>
+          <li><strong>Extract:</strong> Reach the exit door once all keycards are secured.</li>
+        </ul>
+        <button id="close-instructions-btn" class="btn btn-primary">BACK TO MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
