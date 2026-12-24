@@ -176,7 +176,7 @@ let activeGuards = [];
 let collectedKeycards = 0;
 let totalKeycards = 0;
 let score = 0;
-let elapsedTime = 0;
+let timeRemaining = 120;
 let switchEnergy = 100;
 let overrideUses = 1;
 let resourceWarnCooldown = 0;
@@ -227,7 +227,7 @@ function initPlayer() {
   collectedKeycards = 0;
   totalKeycards = level.keycards.length;
   score = 0;
-  elapsedTime = 0;
+  timeRemaining = selectedLevel === 1 ? 120 : selectedLevel === 2 ? 150 : 180;
   switchEnergy = selectedLevel === 2 ? 100 : 150;
   overrideUses = selectedLevel === 2 ? 1 : 2;
   resourceWarnCooldown = 0;
@@ -621,10 +621,10 @@ function renderHUD(level) {
   ctx.fillStyle = "#38bdf8";
   ctx.fillText(`SCORE: ${score}`, 345, 25);
 
-  // Timer
-  const mins = String(Math.floor(elapsedTime / 60)).padStart(2, "0");
-  const secs = String(Math.floor(elapsedTime % 60)).padStart(2, "0");
-  ctx.fillStyle = "#e5e7eb";
+  // Countdown Timer
+  const mins = String(Math.floor(timeRemaining / 60)).padStart(2, "0");
+  const secs = String(Math.floor(timeRemaining % 60)).padStart(2, "0");
+  ctx.fillStyle = timeRemaining <= 20 ? "#ef4444" : "#e5e7eb";
   ctx.fillText(`TIME: ${mins}:${secs}`, 445, 25);
 
   // Security alert level
@@ -966,12 +966,12 @@ function gameLoop(timestamp) {
   const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
   lastTime = timestamp;
 
-  elapsedTime += dt;
+  timeRemaining = Math.max(0, timeRemaining - dt);
   updatePlayer(dt);
   updateGuards(dt);
   renderFacility();
 
-  if (securityPenalties >= MAX_PENALTIES) {
+  if (securityPenalties >= MAX_PENALTIES || timeRemaining <= 0) {
     gameState = "GAME_OVER";
     renderGameOver();
     return;
@@ -982,6 +982,8 @@ function gameLoop(timestamp) {
   const ey = exit.y * TILE_SIZE + TILE_SIZE / 2;
   if (Math.hypot(player.x - ex, player.y - ey) < player.radius + 14) {
     if (collectedKeycards === totalKeycards) {
+      const speedBonus = Math.floor(timeRemaining) * 10;
+      score += speedBonus;
       if (securityPenalties === 0) {
         score += 500; // Stealth bonus
       }
@@ -1034,12 +1036,12 @@ function renderVictory() {
   ctx.textAlign = "center";
   ctx.fillText(`SECTOR 0${selectedLevel} COMPLETE!`, canvas.width / 2, canvas.height / 2 - 48);
 
-  const mins = String(Math.floor(elapsedTime / 60)).padStart(2, "0");
-  const secs = String(Math.floor(elapsedTime % 60)).padStart(2, "0");
+  const mins = String(Math.floor(timeRemaining / 60)).padStart(2, "0");
+  const secs = String(Math.floor(timeRemaining % 60)).padStart(2, "0");
 
   ctx.fillStyle = "#e5e7eb";
   ctx.font = "16px system-ui, sans-serif";
-  ctx.fillText(`Final Score: ${score}   |   Time: ${mins}:${secs}   |   Penalties: ${securityPenalties}`, canvas.width / 2, canvas.height / 2 - 4);
+  ctx.fillText(`Final Score: ${score}   |   Time Left: ${mins}:${secs}   |   Penalties: ${securityPenalties}`, canvas.width / 2, canvas.height / 2 - 4);
 
   if (securityPenalties === 0) {
     ctx.fillStyle = "#fbbf24";
@@ -1064,7 +1066,11 @@ function renderGameOver() {
 
   ctx.fillStyle = "#d1d5db";
   ctx.font = "16px system-ui, sans-serif";
-  ctx.fillText("Excessive security violations triggered a facility lockdown.", canvas.width / 2, canvas.height / 2 + 12);
+  const failReason =
+    timeRemaining <= 0
+      ? "Time expired! Facility lockdown initiated."
+      : "Excessive security violations triggered a facility lockdown.";
+  ctx.fillText(failReason, canvas.width / 2, canvas.height / 2 + 12);
 
   ctx.fillStyle = "#10b981";
   ctx.font = "bold 14px system-ui, sans-serif";
