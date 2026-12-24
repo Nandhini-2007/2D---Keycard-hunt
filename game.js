@@ -97,13 +97,15 @@ const LEVELS = {
       { x: 17, y: 12, color: "#ef4444", collected: false }
     ],
     guards: [
-      { path: [{ x: 5, y: 2 }, { x: 14, y: 2 }], speed: 90, detectionRadius: 85 },
-      { path: [{ x: 5, y: 11 }, { x: 14, y: 11 }], speed: 90, detectionRadius: 85 },
-      { path: [{ x: 5, y: 5 }, { x: 5, y: 8 }], speed: 80, detectionRadius: 75 },
-      { path: [{ x: 14, y: 5 }, { x: 14, y: 8 }], speed: 80, detectionRadius: 75 }
+      { path: [{ x: 5, y: 2 }, { x: 14, y: 2 }], speed: 95, detectionRadius: 90 },
+      { path: [{ x: 5, y: 11 }, { x: 14, y: 11 }], speed: 95, detectionRadius: 90 },
+      { path: [{ x: 5, y: 5 }, { x: 5, y: 8 }, { x: 14, y: 8 }, { x: 14, y: 5 }], speed: 90, detectionRadius: 85 },
+      { path: [{ x: 14, y: 5 }, { x: 14, y: 8 }], speed: 85, detectionRadius: 80 }
     ],
     switches: [
       { x: 17, y: 3, type: "door", target: { x: 9, y: 4 }, activated: false },
+      { x: 2, y: 3, type: "door", target: { x: 10, y: 9 }, activated: false },
+      { x: 17, y: 11, type: "door", target: { x: 7, y: 7 }, activated: false },
       { x: 2, y: 12, type: "power", activated: false }
     ]
   },
