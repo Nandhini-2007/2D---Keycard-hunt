@@ -180,6 +180,76 @@ let timeRemaining = 120;
 let switchEnergy = 100;
 let overrideUses = 1;
 let resourceWarnCooldown = 0;
+let screenFade = 1;
+let particles = [];
+let audioCtx = null;
+
+function playSound(type) {
+  try {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === "keycard") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(587.33, now);
+      osc.frequency.setValueAtTime(880, now + 0.08);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    } else if (type === "alarm") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(320, now + 0.12);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    } else if (type === "door") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(90, now + 0.2);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now);
+      osc.stop(now + 0.22);
+    } else if (type === "switch") {
+      osc.type = "square";
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.setValueAtTime(640, now + 0.06);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    }
+  } catch (_) {
+    // Ignore audio errors if blocked by browser policy
+  }
+}
+
+function spawnParticles(x, y, color, count = 12) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+    const speed = 40 + Math.random() * 80;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 0.45 + Math.random() * 0.25,
+      maxLife: 0.7,
+      color
+    });
+  }
+}
 let notification = { text: "", timer: 0, color: "#10b981" };
 
 const keys = {};
@@ -231,6 +301,8 @@ function initPlayer() {
   switchEnergy = selectedLevel === 2 ? 100 : 150;
   overrideUses = selectedLevel === 2 ? 1 : 2;
   resourceWarnCooldown = 0;
+  screenFade = 1;
+  particles = [];
   notification = { text: "", timer: 0, color: "#10b981" };
 }
 
@@ -504,9 +576,16 @@ function renderFacility() {
   drawKeycards(level.keycards);
   drawGuards();
   drawPlayer();
+  drawParticles();
   renderHUD(level);
   if (selectedLevel === 1) {
     renderGuidedTip();
+  }
+
+  // Screen fade-in transition
+  if (screenFade > 0) {
+    ctx.fillStyle = `rgba(9, 11, 16, ${screenFade})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
   // Flashing red alarm vignette when in restricted zone
@@ -545,6 +624,8 @@ function renderFacility() {
           switchEnergy -= 50;
           sw.activated = true;
           level.map[sw.target.y][sw.target.x] = 4; // Unlock security door
+          playSound("switch");
+          spawnParticles(sx, sy, "#38bdf8", 14);
           notification = {
             text: "ACCESS PANEL ACTIVATED (-50 ENERGY)",
             timer: 2.4,
@@ -565,6 +646,8 @@ function renderFacility() {
           overrideUses -= 1;
           sw.activated = true;
           securityDisabledTimer = 6.0;
+          playSound("switch");
+          spawnParticles(sx, sy, "#a855f7", 14);
           notification = {
             text: "POWER OVERRIDE: SENSORS DISABLED (6s)",
             timer: 2.4,
@@ -817,6 +900,7 @@ function updatePlayer(dt) {
   if (inRestrictedZone && !wasInRestricted) {
     securityPenalties++;
     score = Math.max(0, score - 100);
+    playSound("alarm");
     notification = {
       text: `RESTRICTED ZONE! SECURITY PENALTY #${securityPenalties}`,
       timer: 2.2,
@@ -833,6 +917,8 @@ function updatePlayer(dt) {
   // Auto-open door when player steps through
   if (currentTile === 4) {
     level.map[row][col] = 0;
+    playSound("door");
+    spawnParticles(col * TILE_SIZE + TILE_SIZE / 2, row * TILE_SIZE + TILE_SIZE / 2, "#2dd4bf", 8);
   }
 
   // Keycard pickup collision
@@ -844,6 +930,8 @@ function updatePlayer(dt) {
       card.collected = true;
       collectedKeycards++;
       score += 250;
+      playSound("keycard");
+      spawnParticles(kx, ky, card.color, 16);
       notification = {
         text:
           collectedKeycards === totalKeycards
@@ -881,6 +969,8 @@ function updatePlayer(dt) {
           switchEnergy -= 50;
           sw.activated = true;
           level.map[sw.target.y][sw.target.x] = 4; // Unlock security door
+          playSound("switch");
+          spawnParticles(sx, sy, "#38bdf8", 14);
           notification = {
             text: "ACCESS PANEL ACTIVATED (-50 ENERGY)",
             timer: 2.4,
@@ -901,6 +991,8 @@ function updatePlayer(dt) {
           overrideUses -= 1;
           sw.activated = true;
           securityDisabledTimer = 6.0;
+          playSound("switch");
+          spawnParticles(sx, sy, "#a855f7", 14);
           notification = {
             text: "POWER OVERRIDE: SENSORS DISABLED (6s)",
             timer: 2.4,
