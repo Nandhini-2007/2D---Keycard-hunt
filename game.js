@@ -157,6 +157,8 @@ let guardDetectCooldown = 0;
 let activeGuards = [];
 let collectedKeycards = 0;
 let totalKeycards = 0;
+let score = 0;
+let elapsedTime = 0;
 let notification = { text: "", timer: 0, color: "#10b981" };
 
 const keys = {};
@@ -194,6 +196,8 @@ function initPlayer() {
   level.keycards.forEach((k) => (k.collected = false));
   collectedKeycards = 0;
   totalKeycards = level.keycards.length;
+  score = 0;
+  elapsedTime = 0;
   notification = { text: "", timer: 0, color: "#10b981" };
 }
 
@@ -248,6 +252,7 @@ function updateGuards(dt) {
 
     if (guard.alerted && guardDetectCooldown === 0) {
       securityPenalties++;
+      score = Math.max(0, score - 100);
       guardDetectCooldown = 2.0;
       alarmFlash = 1;
       notification = {
@@ -435,28 +440,7 @@ function renderFacility() {
   drawKeycards(level.keycards);
   drawGuards();
   drawPlayer();
-
-  // Subtle HUD header
-  ctx.fillStyle = "rgba(9, 11, 16, 0.82)";
-  ctx.fillRect(10, 10, 530, 30);
-  ctx.strokeStyle = inRestrictedZone ? "#ef4444" : "rgba(16, 185, 129, 0.4)";
-  ctx.strokeRect(10, 10, 530, 30);
-
-  ctx.fillStyle = "#10b981";
-  ctx.font = "bold 13px system-ui, sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText(`SECTOR 0${selectedLevel}: ${level.name.toUpperCase()}`, 20, 29);
-
-  ctx.fillStyle = "#fbbf24";
-  ctx.fillText(`KEYCARDS: ${collectedKeycards}/${totalKeycards}`, 230, 29);
-
-  ctx.fillStyle = securityPenalties > 0 ? "#ef4444" : "#9ca3af";
-  ctx.fillText(`PENALTIES: ${securityPenalties}/${MAX_PENALTIES}`, 350, 29);
-
-  if (inRestrictedZone) {
-    ctx.fillStyle = "#ef4444";
-    ctx.fillText("ALARM!", 470, 29);
-  }
+  renderHUD(level);
 
   // Flashing red alarm vignette when in restricted zone
   if (alarmFlash > 0) {
@@ -482,6 +466,59 @@ function renderFacility() {
     ctx.fillText(notification.text, canvas.width / 2, 73);
     ctx.restore();
   }
+}
+
+function renderHUD(level) {
+  ctx.save();
+  ctx.fillStyle = "rgba(9, 11, 16, 0.88)";
+  ctx.fillRect(0, 0, canvas.width, 40);
+  ctx.strokeStyle = inRestrictedZone ? "#ef4444" : "rgba(16, 185, 129, 0.45)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 40);
+  ctx.lineTo(canvas.width, 40);
+  ctx.stroke();
+
+  ctx.font = "bold 12px system-ui, sans-serif";
+  ctx.textAlign = "left";
+
+  // Current level
+  ctx.fillStyle = "#10b981";
+  ctx.fillText(`SECTOR 0${selectedLevel}: ${level.name.toUpperCase()}`, 14, 25);
+
+  // Keycards collected
+  ctx.fillStyle = "#fbbf24";
+  ctx.fillText(`KEYCARDS: ${collectedKeycards}/${totalKeycards}`, 225, 25);
+
+  // Score
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillText(`SCORE: ${score}`, 345, 25);
+
+  // Timer
+  const mins = String(Math.floor(elapsedTime / 60)).padStart(2, "0");
+  const secs = String(Math.floor(elapsedTime % 60)).padStart(2, "0");
+  ctx.fillStyle = "#e5e7eb";
+  ctx.fillText(`TIME: ${mins}:${secs}`, 445, 25);
+
+  // Security alert level
+  const alertLevel =
+    securityPenalties >= 2 || inRestrictedZone
+      ? "CRITICAL"
+      : securityPenalties === 1
+      ? "ELEVATED"
+      : "LOW";
+  ctx.fillStyle =
+    alertLevel === "CRITICAL" ? "#ef4444" : alertLevel === "ELEVATED" ? "#f59e0b" : "#10b981";
+  ctx.fillText(`ALERT: ${alertLevel} (${securityPenalties}/${MAX_PENALTIES})`, 540, 25);
+
+  // Mission status
+  const status =
+    collectedKeycards === totalKeycards ? "EXTRACT" : "INFILTRATE";
+  ctx.textAlign = "right";
+  ctx.fillStyle = collectedKeycards === totalKeycards ? "#34d399" : "#9ca3af";
+  ctx.fillText(`STATUS: ${status}`, canvas.width - 14, 25);
+
+  ctx.restore();
 }
 
 function drawKeycards(keycards) {
@@ -589,6 +626,7 @@ function updatePlayer(dt) {
 
   if (inRestrictedZone && !wasInRestricted) {
     securityPenalties++;
+    score = Math.max(0, score - 100);
     notification = {
       text: `RESTRICTED ZONE! SECURITY PENALTY #${securityPenalties}`,
       timer: 2.2,
@@ -615,6 +653,7 @@ function updatePlayer(dt) {
     if (Math.hypot(player.x - kx, player.y - ky) < player.radius + 10) {
       card.collected = true;
       collectedKeycards++;
+      score += 250;
       notification = {
         text:
           collectedKeycards === totalKeycards
@@ -677,6 +716,7 @@ function gameLoop(timestamp) {
   const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
   lastTime = timestamp;
 
+  elapsedTime += dt;
   updatePlayer(dt);
   updateGuards(dt);
   renderFacility();
@@ -742,6 +782,7 @@ function updateGuards(dt) {
 
     if (guard.alerted && guardDetectCooldown === 0) {
       securityPenalties++;
+      score = Math.max(0, score - 100);
       guardDetectCooldown = 2.0;
       alarmFlash = 1;
       notification = {
