@@ -441,6 +441,9 @@ function renderFacility() {
   drawGuards();
   drawPlayer();
   renderHUD(level);
+  if (selectedLevel === 1) {
+    renderGuidedTip();
+  }
 
   // Flashing red alarm vignette when in restricted zone
   if (alarmFlash > 0) {
@@ -518,6 +521,32 @@ function renderHUD(level) {
   ctx.fillStyle = collectedKeycards === totalKeycards ? "#34d399" : "#9ca3af";
   ctx.fillText(`STATUS: ${status}`, canvas.width - 14, 25);
 
+  ctx.restore();
+}
+
+function renderGuidedTip() {
+  let tip = "TIP: Use WASD or Arrow Keys to move. Collect all 3 glowing keycards.";
+  if (collectedKeycards === 1) {
+    tip = "TIP: Stay out of guards' amber vision cones to avoid detection.";
+  } else if (collectedKeycards === 2) {
+    tip = "TIP: Red-striped areas are restricted zones—entering triggers an alarm!";
+  } else if (collectedKeycards === totalKeycards) {
+    tip = "TIP: All 3 keycards secured! Great stealth work.";
+  }
+
+  ctx.save();
+  ctx.fillStyle = "rgba(9, 11, 16, 0.85)";
+  ctx.fillRect(0, canvas.height - 30, canvas.width, 30);
+  ctx.strokeStyle = "rgba(16, 185, 129, 0.35)";
+  ctx.beginPath();
+  ctx.moveTo(0, canvas.height - 30);
+  ctx.lineTo(canvas.width, canvas.height - 30);
+  ctx.stroke();
+
+  ctx.fillStyle = "#d1d5db";
+  ctx.font = "12px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(tip, canvas.width / 2, canvas.height - 11);
   ctx.restore();
 }
 
