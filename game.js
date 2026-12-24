@@ -305,22 +305,49 @@ function renderFacility() {
   }
 
   level.decorations.forEach(drawDecoration);
+  drawKeycards(level.keycards);
   drawPlayer();
 
   // Subtle HUD header
-  ctx.fillStyle = "rgba(9, 11, 16, 0.78)";
-  ctx.fillRect(10, 10, 260, 30);
-  ctx.strokeStyle = "rgba(16, 185, 129, 0.4)";
-  ctx.strokeRect(10, 10, 260, 30);
+  ctx.fillStyle = "rgba(9, 11, 16, 0.82)";
+  ctx.fillRect(10, 10, 420, 30);
+  ctx.strokeStyle = inRestrictedZone ? "#ef4444" : "rgba(16, 185, 129, 0.4)";
+  ctx.strokeRect(10, 10, 420, 30);
 
   ctx.fillStyle = "#10b981";
   ctx.font = "bold 13px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.fillText(`SECTOR 0${selectedLevel}: ${level.name.toUpperCase()}`, 20, 29);
+
+  ctx.fillStyle = "#fbbf24";
+  ctx.fillText(`KEYCARDS: ${collectedKeycards}/${totalKeycards}`, 230, 29);
+
+  if (inRestrictedZone) {
+    ctx.fillStyle = "#ef4444";
+    ctx.fillText("RESTRICTED", 340, 29);
+  }
+}
+
+function drawKeycards(keycards) {
+  keycards.forEach((card) => {
+    if (card.collected) return;
+    const cx = card.x * TILE_SIZE + TILE_SIZE / 2;
+    const cy = card.y * TILE_SIZE + TILE_SIZE / 2;
+
+    ctx.save();
+    ctx.fillStyle = card.color;
+    ctx.shadowColor = card.color;
+    ctx.shadowBlur = 8;
+    ctx.fillRect(cx - 8, cy - 6, 16, 12);
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(cx - 5, cy - 2, 10, 3);
+    ctx.restore();
+  });
 }
 
 function isCollidingWithWall(nx, ny, radius) {
-  const map = LEVELS[selectedLevel].map;
+  const level = LEVELS[selectedLevel];
+  const map = level.map;
   const left = Math.floor((nx - radius) / TILE_SIZE);
   const right = Math.floor((nx + radius) / TILE_SIZE);
   const top = Math.floor((ny - radius) / TILE_SIZE);
@@ -333,6 +360,16 @@ function isCollidingWithWall(nx, ny, radius) {
       }
     }
   }
+
+  // Environmental objects (desks, plants, terminals) collision
+  for (const dec of level.decorations) {
+    const dx = dec.x * TILE_SIZE + TILE_SIZE / 2;
+    const dy = dec.y * TILE_SIZE + TILE_SIZE / 2;
+    if (Math.hypot(nx - dx, ny - dy) < radius + 11) {
+      return true;
+    }
+  }
+
   return false;
 }
 
@@ -364,6 +401,30 @@ function updatePlayer(dt) {
       player.y = nextY;
     }
   }
+
+  // Check tile-based triggers (doors & restricted boundaries)
+  const level = LEVELS[selectedLevel];
+  const col = Math.floor(player.x / TILE_SIZE);
+  const row = Math.floor(player.y / TILE_SIZE);
+  const currentTile = level.map[row] && level.map[row][col];
+
+  inRestrictedZone = currentTile === 3;
+
+  // Auto-open door when player steps through
+  if (currentTile === 4) {
+    level.map[row][col] = 0;
+  }
+
+  // Keycard pickup collision
+  level.keycards.forEach((card) => {
+    if (card.collected) return;
+    const kx = card.x * TILE_SIZE + TILE_SIZE / 2;
+    const ky = card.y * TILE_SIZE + TILE_SIZE / 2;
+    if (Math.hypot(player.x - kx, player.y - ky) < player.radius + 10) {
+      card.collected = true;
+      collectedKeycards++;
+    }
+  });
 
   player.animTime += dt;
 }
