@@ -341,7 +341,7 @@ startBtn.addEventListener("click", () => {
   lastTime = performance.now();
   if (animationFrameId) cancelAnimationFrame(animationFrameId);
   animationFrameId = requestAnimationFrame(gameLoop);
-}
+});
 
 function updateGuards(dt) {
   if (guardDetectCooldown > 0) {
@@ -473,7 +473,7 @@ function drawParticles() {
     ctx.fill();
     ctx.restore();
   });
-});
+}
 
 instructionsBtn.addEventListener("click", () => {
   instructionsModal.classList.remove("hidden");
