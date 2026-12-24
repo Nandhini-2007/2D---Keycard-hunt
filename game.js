@@ -46,6 +46,11 @@ const LEVELS = {
       { type: "terminal", x: 17, y: 1 },
       { type: "terminal", x: 17, y: 13 },
       { type: "terminal", x: 9, y: 6 }
+    ],
+    keycards: [
+      { x: 2, y: 2, color: "#38bdf8", collected: false },
+      { x: 16, y: 2, color: "#f59e0b", collected: false },
+      { x: 16, y: 12, color: "#ef4444", collected: false }
     ]
   },
   2: {
@@ -76,6 +81,11 @@ const LEVELS = {
       { type: "desk", x: 1, y: 11 },
       { type: "plant", x: 18, y: 3 },
       { type: "terminal", x: 17, y: 12 }
+    ],
+    keycards: [
+      { x: 2, y: 2, color: "#38bdf8", collected: false },
+      { x: 11, y: 7, color: "#f59e0b", collected: false },
+      { x: 17, y: 11, color: "#ef4444", collected: false }
     ]
   },
   3: {
@@ -106,6 +116,11 @@ const LEVELS = {
       { type: "terminal", x: 2, y: 11 },
       { type: "desk", x: 16, y: 10 },
       { type: "plant", x: 18, y: 13 }
+    ],
+    keycards: [
+      { x: 3, y: 2, color: "#38bdf8", collected: false },
+      { x: 17, y: 2, color: "#f59e0b", collected: false },
+      { x: 3, y: 12, color: "#ef4444", collected: false }
     ]
   }
 };
@@ -121,6 +136,9 @@ let selectedLevel = 1;
 let gameState = "MENU"; // "MENU" | "PLAYING"
 let animationFrameId = null;
 let lastTime = 0;
+let inRestrictedZone = false;
+let collectedKeycards = 0;
+let totalKeycards = 0;
 
 const keys = {};
 
@@ -135,12 +153,17 @@ const player = {
 };
 
 function initPlayer() {
-  const spawn = LEVELS[selectedLevel].spawn;
+  const level = LEVELS[selectedLevel];
+  const spawn = level.spawn;
   player.x = spawn.x * TILE_SIZE + TILE_SIZE / 2;
   player.y = spawn.y * TILE_SIZE + TILE_SIZE / 2;
   player.angle = 0;
   player.isMoving = false;
   player.animTime = 0;
+  inRestrictedZone = false;
+  level.keycards.forEach((k) => (k.collected = false));
+  collectedKeycards = 0;
+  totalKeycards = level.keycards.length;
 }
 
 levelButtons.forEach((btn) => {
