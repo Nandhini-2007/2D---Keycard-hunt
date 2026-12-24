@@ -7,6 +7,8 @@ canvas.height = 600;
 const TILE_SIZE = 40;
 const COLS = 20;
 const ROWS = 15;
+const MAX_PENALTIES = 3;
+const GUARD_FOV = Math.PI / 3; // 60-degree vision cone
 
 // Tile types:
 // 0 = Corridor floor
@@ -145,7 +147,7 @@ const closeInstructionsBtn = document.getElementById("close-instructions-btn");
 const levelButtons = document.querySelectorAll(".level-btn");
 
 let selectedLevel = 1;
-let gameState = "MENU"; // "MENU" | "PLAYING"
+let gameState = "MENU"; // "MENU" | "PLAYING" | "GAME_OVER"
 let animationFrameId = null;
 let lastTime = 0;
 let inRestrictedZone = false;
@@ -234,8 +236,15 @@ function updateGuards(dt) {
       guard.y += (dy / dist) * guard.speed * dt;
     }
 
-    const playerDist = Math.hypot(player.x - guard.x, player.y - guard.y);
-    guard.alerted = playerDist < guard.detectionRadius;
+    const playerDx = player.x - guard.x;
+    const playerDy = player.y - guard.y;
+    const playerDist = Math.hypot(playerDx, playerDy);
+    const angleToPlayer = Math.atan2(playerDy, playerDx);
+    let angleDiff = angleToPlayer - guard.angle;
+    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+    guard.alerted = playerDist < guard.detectionRadius && Math.abs(angleDiff) <= GUARD_FOV / 2;
 
     if (guard.alerted && guardDetectCooldown === 0) {
       securityPenalties++;
@@ -254,16 +263,24 @@ function drawGuards() {
   activeGuards.forEach((guard) => {
     ctx.save();
 
-    // Detection radius
+    // Directional vision cone
     ctx.fillStyle = guard.alerted
-      ? "rgba(239, 68, 68, 0.22)"
-      : "rgba(245, 158, 11, 0.10)";
+      ? "rgba(239, 68, 68, 0.28)"
+      : "rgba(245, 158, 11, 0.14)";
     ctx.strokeStyle = guard.alerted
-      ? "rgba(239, 68, 68, 0.55)"
-      : "rgba(245, 158, 11, 0.30)";
+      ? "rgba(239, 68, 68, 0.65)"
+      : "rgba(245, 158, 11, 0.35)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(guard.x, guard.y, guard.detectionRadius, 0, Math.PI * 2);
+    ctx.moveTo(guard.x, guard.y);
+    ctx.arc(
+      guard.x,
+      guard.y,
+      guard.detectionRadius,
+      guard.angle - GUARD_FOV / 2,
+      guard.angle + GUARD_FOV / 2
+    );
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
@@ -297,10 +314,16 @@ closeInstructionsBtn.addEventListener("click", () => {
 
 window.addEventListener("keydown", (e) => {
   keys[e.key.toLowerCase()] = true;
-  if (e.key === "Escape" && gameState === "PLAYING") {
+  if (e.key === "Escape" && (gameState === "PLAYING" || gameState === "GAME_OVER")) {
     gameState = "MENU";
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
     mainMenu.classList.remove("hidden");
+  }
+  if (e.key.toLowerCase() === "r" && gameState === "GAME_OVER") {
+    gameState = "PLAYING";
+    initPlayer();
+    lastTime = performance.now();
+    animationFrameId = requestAnimationFrame(gameLoop);
   }
 });
 
@@ -428,7 +451,7 @@ function renderFacility() {
   ctx.fillText(`KEYCARDS: ${collectedKeycards}/${totalKeycards}`, 230, 29);
 
   ctx.fillStyle = securityPenalties > 0 ? "#ef4444" : "#9ca3af";
-  ctx.fillText(`PENALTIES: ${securityPenalties}`, 350, 29);
+  ctx.fillText(`PENALTIES: ${securityPenalties}/${MAX_PENALTIES}`, 350, 29);
 
   if (inRestrictedZone) {
     ctx.fillStyle = "#ef4444";
@@ -658,7 +681,31 @@ function gameLoop(timestamp) {
   updateGuards(dt);
   renderFacility();
 
+  if (securityPenalties >= MAX_PENALTIES) {
+    gameState = "GAME_OVER";
+    renderGameOver();
+    return;
+  }
+
   animationFrameId = requestAnimationFrame(gameLoop);
+}
+
+function renderGameOver() {
+  ctx.fillStyle = "rgba(9, 11, 16, 0.85)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = "#ef4444";
+  ctx.font = "bold 36px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("MISSION FAILED", canvas.width / 2, canvas.height / 2 - 24);
+
+  ctx.fillStyle = "#d1d5db";
+  ctx.font = "16px system-ui, sans-serif";
+  ctx.fillText("Excessive security violations triggered a facility lockdown.", canvas.width / 2, canvas.height / 2 + 12);
+
+  ctx.fillStyle = "#10b981";
+  ctx.font = "bold 14px system-ui, sans-serif";
+  ctx.fillText("Press R to Retry Sector  |  Press ESC for Main Menu", canvas.width / 2, canvas.height / 2 + 52);
 }
 
 function updateGuards(dt) {
@@ -683,8 +730,15 @@ function updateGuards(dt) {
       guard.y += (dy / dist) * guard.speed * dt;
     }
 
-    const playerDist = Math.hypot(player.x - guard.x, player.y - guard.y);
-    guard.alerted = playerDist < guard.detectionRadius;
+    const playerDx = player.x - guard.x;
+    const playerDy = player.y - guard.y;
+    const playerDist = Math.hypot(playerDx, playerDy);
+    const angleToPlayer = Math.atan2(playerDy, playerDx);
+    let angleDiff = angleToPlayer - guard.angle;
+    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+    guard.alerted = playerDist < guard.detectionRadius && Math.abs(angleDiff) <= GUARD_FOV / 2;
 
     if (guard.alerted && guardDetectCooldown === 0) {
       securityPenalties++;
@@ -703,16 +757,24 @@ function drawGuards() {
   activeGuards.forEach((guard) => {
     ctx.save();
 
-    // Detection radius
+    // Directional vision cone
     ctx.fillStyle = guard.alerted
-      ? "rgba(239, 68, 68, 0.22)"
-      : "rgba(245, 158, 11, 0.10)";
+      ? "rgba(239, 68, 68, 0.28)"
+      : "rgba(245, 158, 11, 0.14)";
     ctx.strokeStyle = guard.alerted
-      ? "rgba(239, 68, 68, 0.55)"
-      : "rgba(245, 158, 11, 0.30)";
+      ? "rgba(239, 68, 68, 0.65)"
+      : "rgba(245, 158, 11, 0.35)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(guard.x, guard.y, guard.detectionRadius, 0, Math.PI * 2);
+    ctx.moveTo(guard.x, guard.y);
+    ctx.arc(
+      guard.x,
+      guard.y,
+      guard.detectionRadius,
+      guard.angle - GUARD_FOV / 2,
+      guard.angle + GUARD_FOV / 2
+    );
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
