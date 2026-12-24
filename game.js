@@ -175,6 +175,9 @@ let collectedKeycards = 0;
 let totalKeycards = 0;
 let score = 0;
 let elapsedTime = 0;
+let switchEnergy = 100;
+let overrideUses = 1;
+let resourceWarnCooldown = 0;
 let notification = { text: "", timer: 0, color: "#10b981" };
 
 const keys = {};
@@ -223,6 +226,9 @@ function initPlayer() {
   totalKeycards = level.keycards.length;
   score = 0;
   elapsedTime = 0;
+  switchEnergy = selectedLevel === 2 ? 100 : 150;
+  overrideUses = selectedLevel === 2 ? 1 : 2;
+  resourceWarnCooldown = 0;
   notification = { text: "", timer: 0, color: "#10b981" };
 }
 
@@ -511,25 +517,54 @@ function renderFacility() {
   }
 
   // Collection notification toast
-  // Switch interaction
+  if (resourceWarnCooldown > 0) {
+    resourceWarnCooldown = Math.max(0, resourceWarnCooldown - dt);
+  }
+
+  // Switch interaction with resource cap
   if (level.switches) {
     level.switches.forEach((sw) => {
       if (sw.activated) return;
       const sx = sw.x * TILE_SIZE + TILE_SIZE / 2;
       const sy = sw.y * TILE_SIZE + TILE_SIZE / 2;
       if (Math.hypot(player.x - sx, player.y - sy) < player.radius + 12) {
-        sw.activated = true;
         if (sw.type === "door" && sw.target) {
+          if (switchEnergy < 50) {
+            if (resourceWarnCooldown === 0) {
+              resourceWarnCooldown = 2.0;
+              notification = {
+                text: "INSUFFICIENT SWITCH ENERGY!",
+                timer: 2.0,
+                color: "#ef4444"
+              };
+            }
+            return;
+          }
+          switchEnergy -= 50;
+          sw.activated = true;
           level.map[sw.target.y][sw.target.x] = 4; // Unlock security door
           notification = {
-            text: "ACCESS PANEL ACTIVATED: SECURITY DOOR UNLOCKED",
+            text: "ACCESS PANEL ACTIVATED (-50 ENERGY)",
             timer: 2.4,
             color: "#38bdf8"
           };
         } else if (sw.type === "power") {
+          if (overrideUses <= 0) {
+            if (resourceWarnCooldown === 0) {
+              resourceWarnCooldown = 2.0;
+              notification = {
+                text: "NO SECURITY OVERRIDES REMAINING!",
+                timer: 2.0,
+                color: "#ef4444"
+              };
+            }
+            return;
+          }
+          overrideUses -= 1;
+          sw.activated = true;
           securityDisabledTimer = 6.0;
           notification = {
-            text: "POWER OVERRIDE: GUARD SENSORS DISABLED (6s)",
+            text: "POWER OVERRIDE: SENSORS DISABLED (6s)",
             timer: 2.4,
             color: "#a855f7"
           };
@@ -607,6 +642,24 @@ function renderHUD(level) {
   ctx.textAlign = "right";
   ctx.fillStyle = collectedKeycards === totalKeycards ? "#34d399" : "#9ca3af";
   ctx.fillText(`STATUS: ${status}`, canvas.width - 14, 25);
+
+  // Resource counter for levels with switches (Level 2+)
+  if (selectedLevel >= 2) {
+    ctx.fillStyle = "rgba(9, 11, 16, 0.85)";
+    ctx.fillRect(0, canvas.height - 28, canvas.width, 28);
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+    ctx.beginPath();
+    ctx.moveTo(0, canvas.height - 28);
+    ctx.lineTo(canvas.width, canvas.height - 28);
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = switchEnergy > 0 ? "#38bdf8" : "#ef4444";
+    ctx.fillText(`SWITCH ENERGY: ${switchEnergy}`, 14, canvas.height - 10);
+
+    ctx.fillStyle = overrideUses > 0 ? "#c084fc" : "#ef4444";
+    ctx.fillText(`SECURITY OVERRIDES: ${overrideUses}`, 185, canvas.height - 10);
+  }
 
   ctx.restore();
 }
@@ -800,25 +853,54 @@ function updatePlayer(dt) {
     }
   });
 
-  // Switch interaction
+  if (resourceWarnCooldown > 0) {
+    resourceWarnCooldown = Math.max(0, resourceWarnCooldown - dt);
+  }
+
+  // Switch interaction with resource cap
   if (level.switches) {
     level.switches.forEach((sw) => {
       if (sw.activated) return;
       const sx = sw.x * TILE_SIZE + TILE_SIZE / 2;
       const sy = sw.y * TILE_SIZE + TILE_SIZE / 2;
       if (Math.hypot(player.x - sx, player.y - sy) < player.radius + 12) {
-        sw.activated = true;
         if (sw.type === "door" && sw.target) {
+          if (switchEnergy < 50) {
+            if (resourceWarnCooldown === 0) {
+              resourceWarnCooldown = 2.0;
+              notification = {
+                text: "INSUFFICIENT SWITCH ENERGY!",
+                timer: 2.0,
+                color: "#ef4444"
+              };
+            }
+            return;
+          }
+          switchEnergy -= 50;
+          sw.activated = true;
           level.map[sw.target.y][sw.target.x] = 4; // Unlock security door
           notification = {
-            text: "ACCESS PANEL ACTIVATED: SECURITY DOOR UNLOCKED",
+            text: "ACCESS PANEL ACTIVATED (-50 ENERGY)",
             timer: 2.4,
             color: "#38bdf8"
           };
         } else if (sw.type === "power") {
+          if (overrideUses <= 0) {
+            if (resourceWarnCooldown === 0) {
+              resourceWarnCooldown = 2.0;
+              notification = {
+                text: "NO SECURITY OVERRIDES REMAINING!",
+                timer: 2.0,
+                color: "#ef4444"
+              };
+            }
+            return;
+          }
+          overrideUses -= 1;
+          sw.activated = true;
           securityDisabledTimer = 6.0;
           notification = {
-            text: "POWER OVERRIDE: GUARD SENSORS DISABLED (6s)",
+            text: "POWER OVERRIDE: SENSORS DISABLED (6s)",
             timer: 2.4,
             color: "#a855f7"
           };
