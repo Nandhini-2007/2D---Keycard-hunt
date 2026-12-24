@@ -92,12 +92,15 @@ const LEVELS = {
     ],
     keycards: [
       { x: 2, y: 2, color: "#38bdf8", collected: false },
-      { x: 11, y: 7, color: "#f59e0b", collected: false },
-      { x: 17, y: 11, color: "#ef4444", collected: false }
+      { x: 10, y: 6, color: "#f59e0b", collected: false },
+      { x: 17, y: 2, color: "#a855f7", collected: false },
+      { x: 17, y: 12, color: "#ef4444", collected: false }
     ],
     guards: [
-      { path: [{ x: 5, y: 2 }, { x: 14, y: 2 }], speed: 85, detectionRadius: 80 },
-      { path: [{ x: 5, y: 11 }, { x: 14, y: 11 }], speed: 85, detectionRadius: 80 }
+      { path: [{ x: 5, y: 2 }, { x: 14, y: 2 }], speed: 90, detectionRadius: 85 },
+      { path: [{ x: 5, y: 11 }, { x: 14, y: 11 }], speed: 90, detectionRadius: 85 },
+      { path: [{ x: 5, y: 5 }, { x: 5, y: 8 }], speed: 80, detectionRadius: 75 },
+      { path: [{ x: 14, y: 5 }, { x: 14, y: 8 }], speed: 80, detectionRadius: 75 }
     ]
   },
   3: {
