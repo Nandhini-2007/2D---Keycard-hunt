@@ -1100,7 +1100,7 @@ function gameLoop(timestamp) {
   updateGuards(dt);
   renderFacility();
 
-  if (securityPenalties >= MAX_PENALTIES || timeRemaining <= 0) {
+  if (securityPenalties >= MAX_PENALTIES || timeRemaining <= 0 || isResourceSoftLocked()) {
     gameState = "GAME_OVER";
     renderGameOver();
     return;
@@ -1156,6 +1156,14 @@ function drawExit(exit) {
   ctx.restore();
 }
 
+function isResourceSoftLocked() {
+  if (selectedLevel < 2 || collectedKeycards >= totalKeycards) return false;
+  const level = LEVELS[selectedLevel];
+  if (!level.switches) return false;
+  const hasUnactivatedDoorSwitch = level.switches.some((sw) => sw.type === "door" && !sw.activated);
+  return hasUnactivatedDoorSwitch && switchEnergy < 50;
+}
+
 function renderVictory() {
   ctx.fillStyle = "rgba(9, 11, 16, 0.88)";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1198,6 +1206,8 @@ function renderGameOver() {
   const failReason =
     timeRemaining <= 0
       ? "Time expired! Facility lockdown initiated."
+      : isResourceSoftLocked()
+      ? "Critical switch energy exhausted! Objectives cannot be completed."
       : "Excessive security violations triggered a facility lockdown.";
   ctx.fillText(failReason, canvas.width / 2, canvas.height / 2 + 12);
 
