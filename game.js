@@ -329,18 +329,38 @@ function renderFacility() {
 }
 
 function drawKeycards(keycards) {
-  keycards.forEach((card) => {
+  const t = performance.now() * 0.004;
+  keycards.forEach((card, idx) => {
     if (card.collected) return;
     const cx = card.x * TILE_SIZE + TILE_SIZE / 2;
-    const cy = card.y * TILE_SIZE + TILE_SIZE / 2;
+    const bob = Math.sin(t + idx * 1.3) * 3;
+    const cy = card.y * TILE_SIZE + TILE_SIZE / 2 + bob;
+    const pulse = 0.35 + Math.sin(t * 1.5 + idx) * 0.2;
 
     ctx.save();
+
+    // Pulsing outer glow ring
+    ctx.strokeStyle = card.color;
+    ctx.globalAlpha = pulse;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, card.y * TILE_SIZE + TILE_SIZE / 2, 13 + Math.sin(t + idx) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Keycard body with glow
+    ctx.globalAlpha = 1;
     ctx.fillStyle = card.color;
     ctx.shadowColor = card.color;
-    ctx.shadowBlur = 8;
-    ctx.fillRect(cx - 8, cy - 6, 16, 12);
+    ctx.shadowBlur = 12;
+    ctx.fillRect(cx - 9, cy - 6, 18, 12);
+
+    // Magnetic stripe & chip detail
+    ctx.shadowBlur = 0;
     ctx.fillStyle = "#0f172a";
-    ctx.fillRect(cx - 5, cy - 2, 10, 3);
+    ctx.fillRect(cx - 9, cy - 3, 18, 3);
+    ctx.fillStyle = "#fef08a";
+    ctx.fillRect(cx - 6, cy + 2, 4, 3);
+
     ctx.restore();
   });
 }
