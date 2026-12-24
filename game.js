@@ -51,6 +51,10 @@ const LEVELS = {
       { x: 2, y: 2, color: "#38bdf8", collected: false },
       { x: 16, y: 2, color: "#f59e0b", collected: false },
       { x: 16, y: 12, color: "#ef4444", collected: false }
+    ],
+    guards: [
+      { path: [{ x: 6, y: 2 }, { x: 12, y: 2 }, { x: 12, y: 8 }, { x: 6, y: 8 }], speed: 75, detectionRadius: 80 },
+      { path: [{ x: 6, y: 11 }, { x: 12, y: 11 }], speed: 80, detectionRadius: 75 }
     ]
   },
   2: {
@@ -86,6 +90,10 @@ const LEVELS = {
       { x: 2, y: 2, color: "#38bdf8", collected: false },
       { x: 11, y: 7, color: "#f59e0b", collected: false },
       { x: 17, y: 11, color: "#ef4444", collected: false }
+    ],
+    guards: [
+      { path: [{ x: 5, y: 2 }, { x: 14, y: 2 }], speed: 85, detectionRadius: 80 },
+      { path: [{ x: 5, y: 11 }, { x: 14, y: 11 }], speed: 85, detectionRadius: 80 }
     ]
   },
   3: {
@@ -121,6 +129,10 @@ const LEVELS = {
       { x: 3, y: 2, color: "#38bdf8", collected: false },
       { x: 17, y: 2, color: "#f59e0b", collected: false },
       { x: 3, y: 12, color: "#ef4444", collected: false }
+    ],
+    guards: [
+      { path: [{ x: 7, y: 2 }, { x: 12, y: 2 }, { x: 12, y: 7 }, { x: 7, y: 7 }], speed: 90, detectionRadius: 85 },
+      { path: [{ x: 6, y: 11 }, { x: 13, y: 11 }], speed: 90, detectionRadius: 85 }
     ]
   }
 };
@@ -139,6 +151,8 @@ let lastTime = 0;
 let inRestrictedZone = false;
 let securityPenalties = 0;
 let alarmFlash = 0;
+let guardDetectCooldown = 0;
+let activeGuards = [];
 let collectedKeycards = 0;
 let totalKeycards = 0;
 let notification = { text: "", timer: 0, color: "#10b981" };
@@ -166,6 +180,15 @@ function initPlayer() {
   inRestrictedZone = false;
   securityPenalties = 0;
   alarmFlash = 0;
+  guardDetectCooldown = 0;
+  activeGuards = level.guards.map((g) => ({
+    ...g,
+    x: g.path[0].x * TILE_SIZE + TILE_SIZE / 2,
+    y: g.path[0].y * TILE_SIZE + TILE_SIZE / 2,
+    angle: 0,
+    targetIndex: 1 % g.path.length,
+    alerted: false
+  }));
   level.keycards.forEach((k) => (k.collected = false));
   collectedKeycards = 0;
   totalKeycards = level.keycards.length;
@@ -187,6 +210,81 @@ startBtn.addEventListener("click", () => {
   lastTime = performance.now();
   if (animationFrameId) cancelAnimationFrame(animationFrameId);
   animationFrameId = requestAnimationFrame(gameLoop);
+}
+
+function updateGuards(dt) {
+  if (guardDetectCooldown > 0) {
+    guardDetectCooldown = Math.max(0, guardDetectCooldown - dt);
+  }
+
+  activeGuards.forEach((guard) => {
+    const target = guard.path[guard.targetIndex];
+    const tx = target.x * TILE_SIZE + TILE_SIZE / 2;
+    const ty = target.y * TILE_SIZE + TILE_SIZE / 2;
+
+    const dx = tx - guard.x;
+    const dy = ty - guard.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < 4) {
+      guard.targetIndex = (guard.targetIndex + 1) % guard.path.length;
+    } else {
+      guard.angle = Math.atan2(dy, dx);
+      guard.x += (dx / dist) * guard.speed * dt;
+      guard.y += (dy / dist) * guard.speed * dt;
+    }
+
+    const playerDist = Math.hypot(player.x - guard.x, player.y - guard.y);
+    guard.alerted = playerDist < guard.detectionRadius;
+
+    if (guard.alerted && guardDetectCooldown === 0) {
+      securityPenalties++;
+      guardDetectCooldown = 2.0;
+      alarmFlash = 1;
+      notification = {
+        text: `DETECTED BY GUARD! PENALTY #${securityPenalties}`,
+        timer: 2.2,
+        color: "#ef4444"
+      };
+    }
+  });
+}
+
+function drawGuards() {
+  activeGuards.forEach((guard) => {
+    ctx.save();
+
+    // Detection radius
+    ctx.fillStyle = guard.alerted
+      ? "rgba(239, 68, 68, 0.22)"
+      : "rgba(245, 158, 11, 0.10)";
+    ctx.strokeStyle = guard.alerted
+      ? "rgba(239, 68, 68, 0.55)"
+      : "rgba(245, 158, 11, 0.30)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(guard.x, guard.y, guard.detectionRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Guard body
+    ctx.translate(guard.x, guard.y);
+    ctx.rotate(guard.angle);
+
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = guard.alerted ? "#ef4444" : "#f59e0b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Guard visor
+    ctx.fillStyle = guard.alerted ? "#ef4444" : "#fbbf24";
+    ctx.fillRect(4, -5, 6, 10);
+
+    ctx.restore();
+  });
 });
 
 instructionsBtn.addEventListener("click", () => {
@@ -312,6 +410,7 @@ function renderFacility() {
 
   level.decorations.forEach(drawDecoration);
   drawKeycards(level.keycards);
+  drawGuards();
   drawPlayer();
 
   // Subtle HUD header
@@ -556,7 +655,83 @@ function gameLoop(timestamp) {
   lastTime = timestamp;
 
   updatePlayer(dt);
+  updateGuards(dt);
   renderFacility();
 
   animationFrameId = requestAnimationFrame(gameLoop);
+}
+
+function updateGuards(dt) {
+  if (guardDetectCooldown > 0) {
+    guardDetectCooldown = Math.max(0, guardDetectCooldown - dt);
+  }
+
+  activeGuards.forEach((guard) => {
+    const target = guard.path[guard.targetIndex];
+    const tx = target.x * TILE_SIZE + TILE_SIZE / 2;
+    const ty = target.y * TILE_SIZE + TILE_SIZE / 2;
+
+    const dx = tx - guard.x;
+    const dy = ty - guard.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < 4) {
+      guard.targetIndex = (guard.targetIndex + 1) % guard.path.length;
+    } else {
+      guard.angle = Math.atan2(dy, dx);
+      guard.x += (dx / dist) * guard.speed * dt;
+      guard.y += (dy / dist) * guard.speed * dt;
+    }
+
+    const playerDist = Math.hypot(player.x - guard.x, player.y - guard.y);
+    guard.alerted = playerDist < guard.detectionRadius;
+
+    if (guard.alerted && guardDetectCooldown === 0) {
+      securityPenalties++;
+      guardDetectCooldown = 2.0;
+      alarmFlash = 1;
+      notification = {
+        text: `DETECTED BY GUARD! PENALTY #${securityPenalties}`,
+        timer: 2.2,
+        color: "#ef4444"
+      };
+    }
+  });
+}
+
+function drawGuards() {
+  activeGuards.forEach((guard) => {
+    ctx.save();
+
+    // Detection radius
+    ctx.fillStyle = guard.alerted
+      ? "rgba(239, 68, 68, 0.22)"
+      : "rgba(245, 158, 11, 0.10)";
+    ctx.strokeStyle = guard.alerted
+      ? "rgba(239, 68, 68, 0.55)"
+      : "rgba(245, 158, 11, 0.30)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(guard.x, guard.y, guard.detectionRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Guard body
+    ctx.translate(guard.x, guard.y);
+    ctx.rotate(guard.angle);
+
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = guard.alerted ? "#ef4444" : "#f59e0b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Guard visor
+    ctx.fillStyle = guard.alerted ? "#ef4444" : "#fbbf24";
+    ctx.fillRect(4, -5, 6, 10);
+
+    ctx.restore();
+  });
 }
