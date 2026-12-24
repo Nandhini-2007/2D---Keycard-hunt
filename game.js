@@ -18,6 +18,7 @@ const ROWS = 15;
 const LEVELS = {
   1: {
     name: "Security Wing",
+    spawn: { x: 2, y: 7 },
     map: [
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
       [1,2,2,2,2,1,0,0,0,0,0,0,0,1,3,3,3,3,3,1],
@@ -49,6 +50,7 @@ const LEVELS = {
   },
   2: {
     name: "Server Vault",
+    spawn: { x: 2, y: 7 },
     map: [
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
       [1,3,3,3,1,0,0,0,0,0,0,0,0,0,0,1,2,2,2,1],
@@ -78,6 +80,7 @@ const LEVELS = {
   },
   3: {
     name: "Executive Floor",
+    spawn: { x: 2, y: 6 },
     map: [
       [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
       [1,2,2,2,2,2,1,0,0,0,0,0,0,1,3,3,3,3,3,1],
@@ -116,6 +119,29 @@ const levelButtons = document.querySelectorAll(".level-btn");
 
 let selectedLevel = 1;
 let gameState = "MENU"; // "MENU" | "PLAYING"
+let animationFrameId = null;
+let lastTime = 0;
+
+const keys = {};
+
+const player = {
+  x: 0,
+  y: 0,
+  radius: 12,
+  speed: 170,
+  angle: 0,
+  isMoving: false,
+  animTime: 0
+};
+
+function initPlayer() {
+  const spawn = LEVELS[selectedLevel].spawn;
+  player.x = spawn.x * TILE_SIZE + TILE_SIZE / 2;
+  player.y = spawn.y * TILE_SIZE + TILE_SIZE / 2;
+  player.angle = 0;
+  player.isMoving = false;
+  player.animTime = 0;
+}
 
 levelButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -128,7 +154,10 @@ levelButtons.forEach((btn) => {
 startBtn.addEventListener("click", () => {
   gameState = "PLAYING";
   mainMenu.classList.add("hidden");
-  renderFacility();
+  initPlayer();
+  lastTime = performance.now();
+  if (animationFrameId) cancelAnimationFrame(animationFrameId);
+  animationFrameId = requestAnimationFrame(gameLoop);
 });
 
 instructionsBtn.addEventListener("click", () => {
@@ -140,10 +169,16 @@ closeInstructionsBtn.addEventListener("click", () => {
 });
 
 window.addEventListener("keydown", (e) => {
+  keys[e.key.toLowerCase()] = true;
   if (e.key === "Escape" && gameState === "PLAYING") {
     gameState = "MENU";
+    if (animationFrameId) cancelAnimationFrame(animationFrameId);
     mainMenu.classList.remove("hidden");
   }
+});
+
+window.addEventListener("keyup", (e) => {
+  keys[e.key.toLowerCase()] = false;
 });
 
 function drawTile(col, row, type) {
@@ -247,6 +282,7 @@ function renderFacility() {
   }
 
   level.decorations.forEach(drawDecoration);
+  drawPlayer();
 
   // Subtle HUD header
   ctx.fillStyle = "rgba(9, 11, 16, 0.78)";
@@ -258,4 +294,103 @@ function renderFacility() {
   ctx.font = "bold 13px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.fillText(`SECTOR 0${selectedLevel}: ${level.name.toUpperCase()}`, 20, 29);
+}
+
+function isCollidingWithWall(nx, ny, radius) {
+  const map = LEVELS[selectedLevel].map;
+  const left = Math.floor((nx - radius) / TILE_SIZE);
+  const right = Math.floor((nx + radius) / TILE_SIZE);
+  const top = Math.floor((ny - radius) / TILE_SIZE);
+  const bottom = Math.floor((ny + radius) / TILE_SIZE);
+
+  for (let row = top; row <= bottom; row++) {
+    for (let col = left; col <= right; col++) {
+      if (row < 0 || row >= ROWS || col < 0 || col >= COLS || map[row][col] === 1) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function updatePlayer(dt) {
+  let dx = 0;
+  let dy = 0;
+
+  if (keys["w"] || keys["arrowup"]) dy -= 1;
+  if (keys["s"] || keys["arrowdown"]) dy += 1;
+  if (keys["a"] || keys["arrowleft"]) dx -= 1;
+  if (keys["d"] || keys["arrowright"]) dx += 1;
+
+  player.isMoving = dx !== 0 || dy !== 0;
+
+  if (player.isMoving) {
+    const len = Math.hypot(dx, dy);
+    dx /= len;
+    dy /= len;
+
+    player.angle = Math.atan2(dy, dx);
+
+    const nextX = player.x + dx * player.speed * dt;
+    if (!isCollidingWithWall(nextX, player.y, player.radius)) {
+      player.x = nextX;
+    }
+
+    const nextY = player.y + dy * player.speed * dt;
+    if (!isCollidingWithWall(player.x, nextY, player.radius)) {
+      player.y = nextY;
+    }
+  }
+
+  player.animTime += dt;
+}
+
+function drawPlayer() {
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  ctx.rotate(player.angle);
+
+  // Idle breathing vs walking stride
+  const idleScale = player.isMoving ? 1 : 1 + Math.sin(player.animTime * 4) * 0.04;
+  const stride = player.isMoving ? Math.sin(player.animTime * 14) * 5 : 0;
+  ctx.scale(idleScale, idleScale);
+
+  // Shadow
+  ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+  ctx.beginPath();
+  ctx.arc(0, 2, player.radius + 1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Animated feet (walking)
+  ctx.fillStyle = "#1f2937";
+  ctx.beginPath();
+  ctx.arc(stride, -7, 4, 0, Math.PI * 2);
+  ctx.arc(-stride, 7, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Operative shoulders / body
+  ctx.fillStyle = "#0f172a";
+  ctx.strokeStyle = "#10b981";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, player.radius - 1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Tactical visor facing forward (+X in local space)
+  ctx.fillStyle = "#34d399";
+  ctx.fillRect(4, -5, 6, 10);
+
+  ctx.restore();
+}
+
+function gameLoop(timestamp) {
+  if (gameState !== "PLAYING") return;
+  const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+  lastTime = timestamp;
+
+  updatePlayer(dt);
+  renderFacility();
+
+  animationFrameId = requestAnimationFrame(gameLoop);
 }
